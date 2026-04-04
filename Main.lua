@@ -1,100 +1,91 @@
-task.wait ("0.002")
-local Players = game:GetService("Players")
-local RunService = game:GetService("RunService")
 local ContentProvider = game:GetService("ContentProvider")
-local Lighting = game:GetService("Lighting")
+local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
+local Players = game:GetService("Players")
+local Workspace = game:GetService("Workspace")
+local Lighting = game:GetService("Lighting")
+local UserSettings = game:GetService("UserSettings")
 
 local player = Players.LocalPlayer
 
-if not UserInputService.TouchEnabled or UserInputService.KeyboardEnabled then
-	return
+if not UserInputService.TouchEnabled or UserInputService.KeyboardEnabled then return end
+
+local function forceUltraQuality()
+    local gameSettings = UserSettings:GetService("UserGameSettings")
+    pcall(function()
+        gameSettings.GraphicsMode = Enum.GraphicsMode.Manual
+        gameSettings.QualityLevel = 21
+    end)
 end
 
-Lighting.Technology = Enum.Technology.Future
-Lighting.GlobalShadows = false
-Lighting.Brightness = 0
-Lighting.Ambient = Color3.fromRGB(255, 255, 255)
-Lighting.EnvironmentDiffuseScale = 0
-Lighting.EnvironmentSpecularScale = 0
-
-local function showAllDecals()
-	for _, obj in ipairs(workspace:GetDescendants()) do
-		if obj:IsA("Decal") then
-			obj.Transparency = 0
-		end
-	end
+local function showAllHiddenDecals()
+    pcall(function()
+        for _, obj in ipairs(Workspace:GetDescendants()) do
+            if obj:IsA("Decal") or obj:IsA("Texture") then
+                obj.Transparency = 0
+            end
+        end
+    end)
 end
-
-showAllDecals()
-
-workspace.DescendantAdded:Connect(function(obj)
-	if obj:IsA("Decal") then
-		obj.Transparency = 0
-	end
-end)
-
-local lastRequestPos = Vector3.new(0, 0, 0)
-local lastPreloadTime = 0
 
 local function preloadMapFast()
-	local character = player.Character
-	if not character then return end
-	local rootPart = character:FindFirstChild("HumanoidRootPart")
-	if not rootPart then return end
-	
-	local currentPos = rootPart.Position
-	local distanceMoved = (currentPos - lastRequestPos).Magnitude
-	
-	if distanceMoved > 80 then
-		pcall(function()
-			player:RequestStreamAroundAsync(currentPos)
-		end)
-		lastRequestPos = currentPos
-	end
-	
-	if tick() - lastPreloadTime < 4 then return end
-	lastPreloadTime = tick()
-	
-	local assets = {}
-	for _, obj in ipairs(workspace:GetDescendants()) do
-		if obj:IsA("BasePart") or obj:IsA("Decal") or obj:IsA("Texture") or obj:IsA("MeshPart") then
-			local distance = (obj.Position - currentPos).Magnitude
-			if distance <= 1000 and #assets < 250 then
-				table.insert(assets, obj)
-			end
-		end
-	end
-	
-	pcall(function()
-		ContentProvider:PreloadAsync(assets)
-	end)
+    local character = player.Character or player.CharacterAdded:Wait()
+    local root = character:WaitForChild("HumanoidRootPart")
+    local assets = {}
+    for _, obj in ipairs(Workspace:GetDescendants()) do
+        if (obj:IsA("Decal") or obj:IsA("Texture") or obj:IsA("MeshPart") or obj:IsA("SpecialMesh")) then
+            local pos = (obj:IsA("BasePart") and obj.Position) or (obj.Parent and obj.Parent:IsA("BasePart") and obj.Parent.Position) or root.Position
+            if (pos - root.Position).Magnitude <= 1000 then
+                table.insert(assets, obj)
+            end
+        end
+    end
+    pcall(function()
+        ContentProvider:PreloadAsync(assets)
+    end)
 end
 
-player.CharacterAdded:Connect(preloadMapFast)
-if player.Character then
-	preloadMapFast()
+local function permanentStrongStreaming()
+    task.spawn(function()
+        while true do
+            local character = player.Character
+            if character and character:FindFirstChild("HumanoidRootPart") then
+                local root = character.HumanoidRootPart
+                pcall(function()
+                    player:RequestStreamAroundAsync(root.Position, 1000)
+                end)
+            end
+            task.wait(2)
+        end
+    end)
 end
 
-RunService.Heartbeat:Connect(function()
-	local character = player.Character
-	if character then
-		local rootPart = character:FindFirstChild("HumanoidRootPart")
-		if rootPart then
-			local currentPos = rootPart.Position
-			if (currentPos - lastRequestPos).Magnitude > 80 then
-				pcall(function()
-					player:RequestStreamAroundAsync(currentPos)
-				end)
-				lastRequestPos = currentPos
-			end
-		end
-	end
+local function optimizedHeartbeat()
+    RunService.Heartbeat:Connect(function()
+    end)
+end
+
+local function maxQualityLighting()
+    pcall(function()
+        Lighting.GlobalShadows = false
+        Lighting.Brightness = 0
+        Lighting.FogEnd = 100000
+    end)
+end
+
+pcall(function()
+    setfpscap(300)
 end)
 
-task.spawn(function()
-	while true do
-		task.wait(0.01)
-		preloadMapFast()
-	end
+forceUltraQuality()
+showAllHiddenDecals()
+maxQualityLighting()
+preloadMapFast()
+permanentStrongStreaming()
+optimizedHeartbeat()
+
+player.CharacterAdded:Connect(function()
+    task.wait(0.1)
+    preloadMapFast()
+    showAllHiddenDecals()
 end)
