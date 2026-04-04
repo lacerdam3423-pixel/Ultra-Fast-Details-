@@ -12,11 +12,11 @@ if not UserInputService.TouchEnabled or UserInputService.KeyboardEnabled then
 end
 
 Lighting.Technology = Enum.Technology.Future
-Lighting.GlobalShadows = true
-Lighting.Brightness = 2
+Lighting.GlobalShadows = false
+Lighting.Brightness = 0
 Lighting.Ambient = Color3.fromRGB(255, 255, 255)
-Lighting.EnvironmentDiffuseScale = 1
-Lighting.EnvironmentSpecularScale = 1
+Lighting.EnvironmentDiffuseScale = 0
+Lighting.EnvironmentSpecularScale = 0
 
 local function showAllDecals()
 	for _, obj in ipairs(workspace:GetDescendants()) do
